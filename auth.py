@@ -1,6 +1,6 @@
 """Manejo del flujo OAuth2 de Google (login, tokens de sesión)."""
 import os
-
+os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import Flow
 
