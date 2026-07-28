@@ -66,6 +66,7 @@ def login():
         prompt="consent",
     )
     session["state"] = state
+    session["code_verifier"] = flow.code_verifier
     return redirect(auth_url)
 
 
@@ -73,6 +74,7 @@ def login():
 def oauth2callback():
     state = session.get("state")
     flow = build_flow(SCOPES, state=state)
+    flow.code_verifier = session.get("code_verifier")
     flow.fetch_token(authorization_response=request.url)
     from auth import credentials_to_dict
 
