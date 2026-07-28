@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Legajo — accede a tus certificados</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="login-body">
+  <main class="login-card">
+    <div class="login-seal" aria-hidden="true">
+      <svg viewBox="0 0 100 100" width="72" height="72">
+        <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="3"/>
+        <circle cx="50" cy="50" r="36" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M32 52 L44 64 L70 36" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <h1>Legajo</h1>
+    <p class="login-sub">Reúne, une y descarga tus certificados guardados en Google Drive.</p>
+    <a class="btn btn-primary btn-block" href="{{ url_for('login') }}">Conectar con Google Drive</a>
+    <p class="login-fine">
+      Solo se solicita acceso de <strong>lectura</strong> a tu Drive:
+      lo necesario para listar y descargar tus PDFs. Legajo no modifica
+      ni elimina nada en tu cuenta.
+    </p>
+  </main>
+</body>
+</html>

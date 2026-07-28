@@ -1,0 +1,8 @@
+Flask>=3.0
+Flask-Session>=0.8
+google-auth>=2.32
+google-auth-oauthlib>=1.2
+google-api-python-client>=2.140
+pypdf>=4.2
+python-dotenv>=1.0
+gunicorn>=22.0

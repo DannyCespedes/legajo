@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Legajo — tus certificados</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 100 100" width="28" height="28">
+          <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="4"/>
+          <path d="M32 52 L44 64 L70 36" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <span class="brand-name">Legajo</span>
+    </div>
+    <a class="link-quiet" href="{{ url_for('logout') }}">Cerrar sesión</a>
+  </header>
+
+  <div class="layout">
+    <nav class="folder-rail" id="folderRail" aria-label="Carpetas">
+      <div class="folder-tab is-active" data-folder-id="__all__">
+        <span>Todos los PDFs</span>
+      </div>
+      <!-- las carpetas se insertan aquí dinámicamente -->
+    </nav>
+
+    <main class="ledger" aria-label="Documentos">
+      <div class="ledger-head">
+        <h2 id="ledgerTitle">Todos los PDFs</h2>
+        <span class="ledger-count" id="ledgerCount"></span>
+      </div>
+      <div class="ledger-table" id="ledgerTable">
+        <p class="empty-state" id="emptyState">Cargando tu Drive…</p>
+      </div>
+    </main>
+  </div>
+
+  <footer class="tray" id="tray">
+    <div class="tray-chips" id="trayChips">
+      <span class="tray-hint">Selecciona PDFs o carpetas de la lista para empezar.</span>
+    </div>
+    <div class="tray-controls">
+      <label class="field">
+        <span>Nombre del archivo</span>
+        <input type="text" id="filenameInput" placeholder="por defecto: automático">
+      </label>
+      <label class="field field-narrow">
+        <span>Formato al comprimir</span>
+        <select id="formatSelect">
+          <option value="zip">ZIP</option>
+          <option value="tar">TAR.GZ</option>
+          <option value="rar" {% if not rar_available %}disabled{% endif %}>
+            RAR {% if not rar_available %}(no disponible en este servidor){% endif %}
+          </option>
+        </select>
+      </label>
+      <div class="tray-actions">
+        <button class="btn btn-stamp" id="mergeBtn" title="Une los PDFs seleccionados en un solo archivo">
+          <span class="stamp-ring"></span>
+          <span class="stamp-label">Unir en un PDF</span>
+        </button>
+        <button class="btn btn-secondary" id="archiveBtn" title="Descarga lo seleccionado comprimido, sin unir">
+          Descargar comprimido
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
