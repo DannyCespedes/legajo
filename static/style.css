@@ -1,16 +1,16 @@
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
 
 :root {
-  --bg: #FAF7F0;
-  --bg-panel: #F1ECE0;
-  --ink: #232323;
-  --ink-soft: #6B6558;
-  --pine: #1F4B3F;
-  --pine-dark: #163529;
-  --brass: #B8964F;
-  --brass-soft: #E9DCB8;
-  --line: #D8D2C4;
-  --rust: #A6432D;
+  --bg: #FFFFFF;
+  --bg-panel: #F6F6F8;
+  --ink: #18181B;
+  --ink-soft: #71717A;
+  --pine: #6C4CFF;
+  --pine-dark: #5636E0;
+  --brass: #6C4CFF;
+  --brass-soft: #EDE9FE;
+  --line: #E4E4E7;
+  --rust: #E5484D;
 
   --font-display: 'Fraunces', serif;
   --font-body: 'IBM Plex Sans', sans-serif;
@@ -198,9 +198,16 @@ a { color: inherit; }
 .ledger { padding: 1.5rem 2rem 8rem; }
 .ledger-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 0.75rem;
   margin-bottom: 1rem;
+}
+.ledger-head-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
 }
 .ledger-head h2 {
   font-family: var(--font-display);
@@ -209,6 +216,49 @@ a { color: inherit; }
   margin: 0;
 }
 .ledger-count { color: var(--ink-soft); font-size: 0.9rem; }
+
+.ledger-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.btn-ghost {
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink-soft);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0.4rem 0.75rem;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.btn-ghost:hover { color: var(--ink); border-color: var(--ink-soft); }
+.btn-ghost.is-active { color: var(--pine); border-color: var(--pine); background: var(--brass-soft); }
+
+.view-toggle {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  overflow: hidden;
+}
+.view-toggle button {
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  border: none;
+  background: #fff;
+  color: var(--ink-soft);
+  padding: 0.4rem 0.7rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.view-toggle button + button { border-left: 1px solid var(--line); }
+.view-toggle button.is-active { background: var(--pine); color: #fff; }
+.view-toggle button:hover:not(.is-active) { background: var(--bg-panel); color: var(--ink); }
 
 .ledger-table { border-top: 1px solid var(--line); }
 .ledger-row {
@@ -239,6 +289,142 @@ a { color: inherit; }
 .empty-state {
   padding: 2rem 0.25rem;
   color: var(--ink-soft);
+}
+
+/* ---------- vista de cuadrícula ---------- */
+.ledger-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 1rem;
+  padding-top: 0.75rem;
+}
+.card {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease, transform 0.15s ease, outline-color 0.15s ease;
+}
+.card:hover { box-shadow: 0 6px 18px rgba(24, 24, 27, 0.08); transform: translateY(-2px); }
+.card.is-selected { outline: 2px solid var(--pine); outline-offset: -2px; }
+
+.card-thumb {
+  aspect-ratio: 3 / 4;
+  background: var(--bg-panel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 2.1rem;
+  color: var(--ink-soft);
+}
+.card-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.card-checkbox {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.4rem;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--pine);
+  z-index: 2;
+}
+.card-preview-btn {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  z-index: 2;
+}
+.card:hover .card-preview-btn, .card:focus-within .card-preview-btn { opacity: 1; }
+
+.card-body { padding: 0.55rem 0.6rem 0.7rem; }
+.card-name {
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.card-meta {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--ink-soft);
+  margin-top: 0.3rem;
+}
+
+/* ---------- modal de vista previa ---------- */
+.preview-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(24, 24, 27, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  z-index: 200;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+.preview-overlay.is-open { opacity: 1; pointer-events: auto; }
+.preview-panel {
+  background: #fff;
+  border-radius: 12px;
+  width: min(820px, 100%);
+  height: min(88vh, 900px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+}
+.preview-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--line);
+  gap: 1rem;
+}
+.preview-panel-head span {
+  font-size: 0.9rem;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.preview-close {
+  border: none;
+  background: none;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--ink-soft);
+  padding: 0.1rem 0.4rem;
+  flex-shrink: 0;
+}
+.preview-close:hover { color: var(--ink); }
+.preview-frame { flex: 1; border: none; width: 100%; background: var(--bg-panel); }
+
+@media (max-width: 760px) {
+  .preview-overlay { padding: 0.75rem; }
+  .ledger-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 0.7rem; }
 }
 
 /* ---------- bandeja de selección ---------- */

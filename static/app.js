@@ -11,10 +11,18 @@
   const mergeBtn = document.getElementById("mergeBtn");
   const archiveBtn = document.getElementById("archiveBtn");
   const toast = document.getElementById("toast");
+  const selectAllBtn = document.getElementById("selectAllBtn");
+  const listViewBtn = document.getElementById("listViewBtn");
+  const gridViewBtn = document.getElementById("gridViewBtn");
+  const previewOverlay = document.getElementById("previewOverlay");
+  const previewFrame = document.getElementById("previewFrame");
+  const previewTitle = document.getElementById("previewTitle");
+  const previewClose = document.getElementById("previewClose");
 
   let tree = [];
   let activeTabId = "__all__";
   let navStack = []; // pila de nodos-carpeta para navegar dentro de una pestaña
+  let viewMode = "list"; // "list" | "grid"
   const selection = new Map(); // id -> {id, name, type}
 
   function showToast(message, isError = false) {
@@ -94,8 +102,20 @@
     return navStack.length ? navStack[navStack.length - 1] : null;
   }
 
+  // Devuelve los elementos visibles en la vista actual (para "seleccionar
+  // todo" y para saber si ya está todo seleccionado).
+  function getCurrentViewItems() {
+    if (activeTabId === "__all__") {
+      return flattenAllPdfs(tree).map((i) => ({ id: i.id, name: i.name, type: "pdf" }));
+    }
+    const node = currentFolderNode();
+    const children = (node && node.children) || [];
+    return children.map((c) => ({ id: c.id, name: c.name, type: c.type }));
+  }
+
   function renderLedger() {
     ledgerTable.innerHTML = "";
+    ledgerTable.classList.toggle("ledger-grid", viewMode === "grid");
 
     if (activeTabId === "__all__") {
       ledgerTitle.textContent = "Todos los PDFs";
@@ -106,7 +126,9 @@
         return;
       }
       for (const item of items) {
-        ledgerTable.appendChild(renderPdfRow(item, item.pathLabel));
+        ledgerTable.appendChild(
+          viewMode === "grid" ? renderPdfCard(item, item.pathLabel) : renderPdfRow(item, item.pathLabel)
+        );
       }
       return;
     }
@@ -146,12 +168,14 @@
     }
 
     for (const folder of folders) {
-      ledgerTable.appendChild(renderFolderRow(folder));
+      ledgerTable.appendChild(viewMode === "grid" ? renderFolderCard(folder) : renderFolderRow(folder));
     }
     for (const pdf of pdfs) {
-      ledgerTable.appendChild(renderPdfRow(pdf));
+      ledgerTable.appendChild(viewMode === "grid" ? renderPdfCard(pdf) : renderPdfRow(pdf));
     }
   }
+
+  /* ---------- vista de lista ---------- */
 
   function renderFolderRow(folder) {
     const row = document.createElement("div");
@@ -223,6 +247,120 @@
     return row;
   }
 
+  /* ---------- vista de cuadrícula ---------- */
+
+  function renderFolderCard(folder) {
+    const card = document.createElement("div");
+    card.className = "card is-folder" + (selection.has(folder.id) ? " is-selected" : "");
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "card-checkbox";
+    checkbox.checked = selection.has(folder.id);
+    checkbox.title = "Seleccionar toda la carpeta";
+    checkbox.addEventListener("click", (e) => e.stopPropagation());
+    checkbox.addEventListener("change", () => {
+      toggleSelection(folder.id, folder.name, "folder");
+    });
+
+    const thumb = document.createElement("div");
+    thumb.className = "card-thumb";
+    thumb.textContent = "📁";
+
+    const body = document.createElement("div");
+    body.className = "card-body";
+    const count = (folder.children || []).length;
+    body.innerHTML = `
+      <div class="card-name">${escapeHtml(folder.name)}</div>
+      <div class="card-meta">${count} elemento${count === 1 ? "" : "s"}</div>
+    `;
+
+    card.append(checkbox, thumb, body);
+    card.addEventListener("click", () => {
+      navStack.push(folder);
+      renderAll();
+    });
+    return card;
+  }
+
+  function renderPdfCard(pdf, pathLabel) {
+    const card = document.createElement("div");
+    card.className = "card" + (selection.has(pdf.id) ? " is-selected" : "");
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "card-checkbox";
+    checkbox.checked = selection.has(pdf.id);
+    checkbox.addEventListener("click", (e) => e.stopPropagation());
+    checkbox.addEventListener("change", () => {
+      toggleSelection(pdf.id, pdf.name, "pdf");
+    });
+
+    const previewBtn = document.createElement("button");
+    previewBtn.type = "button";
+    previewBtn.className = "card-preview-btn";
+    previewBtn.title = "Vista previa";
+    previewBtn.setAttribute("aria-label", "Vista previa de " + pdf.name);
+    previewBtn.textContent = "👁";
+    previewBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openPreview(pdf.id, pdf.name);
+    });
+
+    const thumb = document.createElement("div");
+    thumb.className = "card-thumb";
+    thumb.textContent = "📄";
+    const img = document.createElement("img");
+    img.loading = "lazy";
+    img.alt = "";
+    img.src = `/api/thumbnail/${encodeURIComponent(pdf.id)}`;
+    img.addEventListener("load", () => {
+      thumb.textContent = "";
+      thumb.appendChild(img);
+    });
+    img.addEventListener("error", () => {
+      // si no se pudo generar miniatura, se deja el ícono de PDF
+    });
+
+    const body = document.createElement("div");
+    body.className = "card-body";
+    body.innerHTML = `
+      <div class="card-name">${escapeHtml(pdf.name)}</div>
+      <div class="card-meta">${formatDate(pdf.modifiedTime)}${pdf.size ? " · " + formatSize(pdf.size) : ""}</div>
+      ${pathLabel ? `<div class="card-meta">${escapeHtml(pathLabel)}</div>` : ""}
+    `;
+
+    card.append(checkbox, previewBtn, thumb, body);
+    card.addEventListener("click", () => {
+      checkbox.checked = !checkbox.checked;
+      toggleSelection(pdf.id, pdf.name, "pdf");
+    });
+    return card;
+  }
+
+  /* ---------- vista previa (modal) ---------- */
+
+  function openPreview(id, name) {
+    previewTitle.textContent = name || "Vista previa";
+    previewFrame.src = `/api/preview/${encodeURIComponent(id)}`;
+    previewOverlay.classList.add("is-open");
+  }
+
+  function closePreview() {
+    previewOverlay.classList.remove("is-open");
+    previewFrame.src = "";
+  }
+
+  previewClose.addEventListener("click", closePreview);
+  previewOverlay.addEventListener("click", (e) => {
+    if (e.target === previewOverlay) closePreview();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && previewOverlay.classList.contains("is-open")) closePreview();
+  });
+
+  /* ---------- selección ---------- */
+
   function toggleSelection(id, name, type) {
     if (selection.has(id)) {
       selection.delete(id);
@@ -230,13 +368,46 @@
       selection.set(id, { id, name, type });
     }
     renderTray();
-    // Sincroniza cualquier checkbox visible para este id
-    document.querySelectorAll(`input[type=checkbox]`).forEach((cb) => {
-      // (los checkboxes se re-renderizan en renderLedger si el usuario navega;
-      // esto solo evita un parpadeo visual inmediato)
-    });
     renderLedger();
   }
+
+  function updateSelectAllLabel() {
+    const items = getCurrentViewItems();
+    const allSelected = items.length > 0 && items.every((i) => selection.has(i.id));
+    selectAllBtn.textContent = allSelected ? "Deseleccionar todo" : "Seleccionar todo";
+    selectAllBtn.classList.toggle("is-active", allSelected);
+    selectAllBtn.disabled = items.length === 0;
+  }
+
+  selectAllBtn.addEventListener("click", () => {
+    const items = getCurrentViewItems();
+    if (!items.length) return;
+    const allSelected = items.every((i) => selection.has(i.id));
+    if (allSelected) {
+      for (const item of items) selection.delete(item.id);
+    } else {
+      for (const item of items) selection.set(item.id, item);
+    }
+    renderAll();
+  });
+
+  /* ---------- toggle de vista ---------- */
+
+  listViewBtn.addEventListener("click", () => {
+    if (viewMode === "list") return;
+    viewMode = "list";
+    listViewBtn.classList.add("is-active");
+    gridViewBtn.classList.remove("is-active");
+    renderLedger();
+  });
+
+  gridViewBtn.addEventListener("click", () => {
+    if (viewMode === "grid") return;
+    viewMode = "grid";
+    gridViewBtn.classList.add("is-active");
+    listViewBtn.classList.remove("is-active");
+    renderLedger();
+  });
 
   function renderTray() {
     trayChips.innerHTML = "";
@@ -268,6 +439,7 @@
     buildRail();
     renderLedger();
     renderTray();
+    updateSelectAllLabel();
   }
 
   function parseFilenameFromHeader(response, fallback) {

@@ -30,8 +30,17 @@
 
     <main class="ledger" aria-label="Documentos">
       <div class="ledger-head">
-        <h2 id="ledgerTitle">Todos los PDFs</h2>
-        <span class="ledger-count" id="ledgerCount"></span>
+        <div class="ledger-head-title">
+          <h2 id="ledgerTitle">Todos los PDFs</h2>
+          <span class="ledger-count" id="ledgerCount"></span>
+        </div>
+        <div class="ledger-toolbar">
+          <button class="btn-ghost" id="selectAllBtn" type="button">Seleccionar todo</button>
+          <div class="view-toggle" role="group" aria-label="Tipo de vista">
+            <button type="button" id="listViewBtn" class="is-active" title="Vista de lista">☰ Lista</button>
+            <button type="button" id="gridViewBtn" title="Vista de cuadrícula">▦ Cuadrícula</button>
+          </div>
+        </div>
       </div>
       <div class="ledger-table" id="ledgerTable">
         <p class="empty-state" id="emptyState">Cargando tu Drive…</p>
@@ -69,6 +78,16 @@
       </div>
     </div>
   </footer>
+
+  <div class="preview-overlay" id="previewOverlay">
+    <div class="preview-panel">
+      <div class="preview-panel-head">
+        <span id="previewTitle">Vista previa</span>
+        <button class="preview-close" id="previewClose" title="Cerrar" aria-label="Cerrar vista previa">×</button>
+      </div>
+      <iframe class="preview-frame" id="previewFrame" title="Vista previa del PDF"></iframe>
+    </div>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

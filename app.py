@@ -1,3 +1,4 @@
+import io
 import os
 import shutil
 import tempfile
@@ -21,12 +22,13 @@ from flask_session import Session
 from archive_tools import create_archive, rar_available
 from auth import build_flow
 from drive_service import (
+    download_file_bytes,
     expand_selection_to_all_files,
     expand_selection_to_pdf_files,
     fetch_tree,
     get_drive_service,
 )
-from pdf_tools import merge_pdfs
+from pdf_tools import merge_pdfs, render_first_page_png
 
 load_dotenv()
 
@@ -38,6 +40,11 @@ app.config["SESSION_PERMANENT"] = False
 Session(app)
 
 SCOPES = ["https://www.googleapis.com/auth/drive.readonly"]
+
+# Caché en disco de miniaturas ya generadas, para no volver a descargar y
+# renderizar el mismo PDF cada vez que se pinta la vista de cuadrícula.
+THUMB_CACHE_DIR = os.path.join(tempfile.gettempdir(), "drive_pdf_thumbs")
+os.makedirs(THUMB_CACHE_DIR, exist_ok=True)
 
 
 def login_required(view):
@@ -94,6 +101,49 @@ def api_tree():
     service = get_drive_service(session)
     tree = fetch_tree(service)
     return jsonify(tree)
+
+
+@app.route("/api/preview/<file_id>")
+@login_required
+def api_preview(file_id):
+    """Sirve el PDF original para mostrarlo en el visor embebido del modal
+    de vista previa (sin forzar descarga)."""
+    service = get_drive_service(session)
+    try:
+        data = download_file_bytes(service, file_id)
+    except Exception as exc:
+        return jsonify({"error": f"No se pudo abrir el PDF: {exc}"}), 502
+
+    return send_file(
+        io.BytesIO(data),
+        mimetype="application/pdf",
+        as_attachment=False,
+        download_name="vista_previa.pdf",
+    )
+
+
+@app.route("/api/thumbnail/<file_id>")
+@login_required
+def api_thumbnail(file_id):
+    """Devuelve una miniatura PNG de la primera página del PDF, usada en la
+    vista de cuadrícula. Se cachea en disco por id de archivo."""
+    cache_path = os.path.join(THUMB_CACHE_DIR, f"{file_id}.png")
+    if os.path.exists(cache_path):
+        return send_file(cache_path, mimetype="image/png")
+
+    service = get_drive_service(session)
+    try:
+        data = download_file_bytes(service, file_id)
+    except Exception:
+        return jsonify({"error": "No se pudo descargar el archivo."}), 502
+
+    png_bytes = render_first_page_png(data)
+    if not png_bytes:
+        return jsonify({"error": "No se pudo generar la miniatura."}), 422
+
+    with open(cache_path, "wb") as fh:
+        fh.write(png_bytes)
+    return send_file(cache_path, mimetype="image/png")
 
 
 @app.route("/api/merge", methods=["POST"])

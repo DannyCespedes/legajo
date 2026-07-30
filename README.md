@@ -1,7 +1,9 @@
 # Legajo — gestor de certificados en Google Drive
 
 Aplicación web en Python (Flask) para:
-- Ver los PDFs de tu Google Drive organizados por carpetas.
+- Ver los PDFs de tu Google Drive organizados por carpetas, en **vista de lista o de cuadrícula con miniaturas** de la primera página.
+- Abrir una **vista previa rápida** de cualquier PDF sin descargarlo, en una ventana emergente.
+- **Seleccionar todo** de un solo clic (todos los PDFs de la carpeta actual, o de "Todos los PDFs").
 - Seleccionar varios PDFs (de una o varias carpetas) y **unirlos en un solo PDF**.
 - Seleccionar PDFs o carpetas completas y **descargarlos comprimidos** sin unir, en **ZIP**, **TAR.GZ** o **RAR** (best-effort, ver nota abajo).
 - Elegir el nombre del archivo final o dejar que se genere uno automático con fecha y hora.
@@ -83,13 +85,17 @@ el binario `rar`). Ten en cuenta:
 
 | Archivo              | Rol                                                              |
 |-----------------------|-------------------------------------------------------------------|
-| `app.py`             | Rutas Flask: login, callback OAuth, `/api/tree`, `/api/merge`, `/api/archive` |
+| `app.py`             | Rutas Flask: login, callback OAuth, `/api/tree`, `/api/merge`, `/api/archive`, `/api/preview/<id>`, `/api/thumbnail/<id>` |
 | `auth.py`            | Construye el flujo OAuth2 y serializa/deserializa credenciales   |
 | `drive_service.py`   | Llamadas a la API de Google Drive: listar árbol, descargar bytes |
-| `pdf_tools.py`       | Une PDFs con `pypdf`                                             |
+| `pdf_tools.py`       | Une PDFs con `pypdf` y genera miniaturas (primera página) con `PyMuPDF` |
 | `archive_tools.py`   | Genera ZIP/TAR.GZ (estándar) o RAR (si el binario existe)        |
 | `templates/`         | HTML de login y de la app principal                              |
-| `static/`            | CSS y JS del árbol de carpetas, selección y descargas             |
+| `static/`            | CSS y JS: árbol de carpetas, vista lista/cuadrícula, vista previa, selección y descargas |
+
+Las miniaturas se generan la primera vez que se piden y se guardan en caché
+en disco (carpeta temporal del servidor), así que la próxima vez que abras
+la vista de cuadrícula cargan al instante sin volver a descargar el PDF.
 
 El acceso solicitado es de **solo lectura** (`drive.readonly`): la app puede
 listar y descargar tus archivos, nunca modificarlos ni borrarlos.
