@@ -22,4 +22,4 @@ COPY . .
 
 ENV PORT=10000
 EXPOSE 10000
-CMD ["gunicorn", "-b", "0.0.0.0:10000", "app:app"]
+CMD ["gunicorn", "--workers", "1", "-b", "0.0.0.0:10000", "app:app"]

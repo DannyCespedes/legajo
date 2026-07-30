@@ -1,5 +1,11 @@
 """Todo lo que habla con la API de Google Drive: listar, construir el árbol
-de carpetas/PDFs visible para el usuario, y descargar contenido a disco."""
+de carpetas/PDFs visible para el usuario, y descargar contenido a disco.
+
+Las funciones de "resolver" (resolve_*) solo listan metadatos (rápido) y las
+de "descargar" (download_*) traen los bytes a disco y aceptan un callback de
+progreso opcional, para que quien llame pueda reportar avance real en una
+barra de progreso en vez de un spinner indeterminado.
+"""
 import io
 import os
 
@@ -14,10 +20,25 @@ PDF_MIME = "application/pdf"
 
 
 def get_drive_service(session):
+    """Construye el servicio de Drive a partir de la sesión Flask del hilo
+    principal (dentro de una petición HTTP). Si el token estaba vencido, la
+    sesión queda actualizada con el token refrescado."""
     creds = credentials_from_dict(session["credentials"])
     if creds.expired and creds.refresh_token:
         creds.refresh(Request())
         session["credentials"] = credentials_to_dict(creds)
+    return build("drive", "v3", credentials=creds, cache_discovery=False)
+
+
+def build_drive_service_from_dict(creds_dict):
+    """Igual que get_drive_service, pero a partir de un dict de credenciales
+    ya extraído (no de la sesión Flask). Pensado para usarse dentro de un
+    hilo en segundo plano, donde la sesión de la petición ya no está
+    disponible. El refresco del token, si ocurre, no se guarda de vuelta en
+    ningún lado (vive solo mientras dura el hilo)."""
+    creds = credentials_from_dict(creds_dict)
+    if creds.expired and creds.refresh_token:
+        creds.refresh(Request())
     return build("drive", "v3", credentials=creds, cache_discovery=False)
 
 
@@ -83,7 +104,7 @@ def fetch_tree(service):
 
 
 def get_metadata(service, file_id):
-    return service.files().get(fileId=file_id, fields="id,name,mimeType").execute()
+    return service.files().get(fileId=file_id, fields="id,name,mimeType,size").execute()
 
 
 def download_file_bytes(service, file_id):
@@ -101,7 +122,7 @@ def list_folder_recursive(service, folder_id, path_prefix=""):
     """Devuelve una lista de dicts para cada archivo (no carpeta) anidado
     bajo folder_id, recursivamente, con su ruta relativa."""
     query = f"'{folder_id}' in parents and trashed=false"
-    fields = "id,name,mimeType"
+    fields = "id,name,mimeType,size"
     items = _list_all(service, query, fields)
     results = []
     for item in items:
@@ -114,6 +135,7 @@ def list_folder_recursive(service, folder_id, path_prefix=""):
                     "id": item["id"],
                     "name": item["name"],
                     "mimeType": item["mimeType"],
+                    "size": int(item.get("size", 0) or 0),
                     "rel_path": rel_path,
                 }
             )
@@ -131,11 +153,14 @@ def _download_to(service, file_id, name, workdir, subdir=""):
     return path
 
 
-def expand_selection_to_pdf_files(service, ids, workdir):
-    """Dada una mezcla de ids de archivo y de carpeta, descarga y devuelve
-    las rutas locales de todos los PDFs (expandiendo carpetas recursivamente
-    y filtrando solo PDFs)."""
-    pdf_paths = []
+# ---------- PDFs solamente (usado por unir y comprimir/optimizar) ----------
+
+def resolve_pdf_entries(service, ids):
+    """Dada una mezcla de ids de archivo y de carpeta, resuelve (sin
+    descargar) la lista plana de PDFs, expandiendo carpetas recursivamente.
+    Respeta el orden de 'ids' para los archivos sueltos, lo cual importa
+    para el orden de unión."""
+    entries = []
     seen = set()
     for item_id in ids:
         meta = get_metadata(service, item_id)
@@ -143,19 +168,40 @@ def expand_selection_to_pdf_files(service, ids, workdir):
             for f in list_folder_recursive(service, item_id):
                 if f["mimeType"] == PDF_MIME and f["id"] not in seen:
                     seen.add(f["id"])
-                    pdf_paths.append(_download_to(service, f["id"], f["name"], workdir))
+                    entries.append({"id": f["id"], "name": f["name"]})
         elif meta["mimeType"] == PDF_MIME:
             if item_id not in seen:
                 seen.add(item_id)
-                pdf_paths.append(_download_to(service, item_id, meta["name"], workdir))
-    return pdf_paths
+                entries.append({"id": item_id, "name": meta["name"]})
+    return entries
 
 
-def expand_selection_to_all_files(service, ids, workdir):
-    """Dada una mezcla de ids de archivo y de carpeta, descarga TODO el
-    contenido (cualquier tipo de archivo), preservando la ruta relativa de
-    carpetas para armar el comprimido."""
-    results = []
+def download_pdf_entries(service, entries, workdir, progress_cb=None):
+    """Descarga cada entry (de resolve_pdf_entries) a workdir. progress_cb,
+    si se pasa, se llama como progress_cb(completados, total) tras cada
+    descarga, para poder reportar avance real."""
+    paths = []
+    total = len(entries)
+    for i, entry in enumerate(entries, start=1):
+        paths.append(_download_to(service, entry["id"], entry["name"], workdir))
+        if progress_cb:
+            progress_cb(i, total)
+    return paths
+
+
+def expand_selection_to_pdf_files(service, ids, workdir):
+    """Atajo síncrono (sin progreso) que combina resolve + download.
+    Se mantiene por compatibilidad/uso simple."""
+    entries = resolve_pdf_entries(service, ids)
+    return download_pdf_entries(service, entries, workdir)
+
+
+# ---------- cualquier archivo (usado por comprimir/descargar sin unir) ----------
+
+def resolve_all_entries(service, ids):
+    """Como resolve_pdf_entries, pero para cualquier tipo de archivo (no
+    solo PDFs) y preservando la ruta relativa dentro de carpetas."""
+    entries = []
     seen = set()
     for item_id in ids:
         meta = get_metadata(service, item_id)
@@ -164,14 +210,39 @@ def expand_selection_to_all_files(service, ids, workdir):
             for f in list_folder_recursive(service, item_id, path_prefix=f"{base}/"):
                 if f["id"] not in seen:
                     seen.add(f["id"])
-                    subdir = os.path.dirname(f["rel_path"])
-                    local_path = _download_to(
-                        service, f["id"], os.path.basename(f["rel_path"]), workdir, subdir=subdir
+                    entries.append(
+                        {"id": f["id"], "name": f["name"], "rel_path": f["rel_path"]}
                     )
-                    results.append({"local_path": local_path, "arcname": f["rel_path"]})
         else:
             if item_id not in seen:
                 seen.add(item_id)
-                local_path = _download_to(service, item_id, meta["name"], workdir)
-                results.append({"local_path": local_path, "arcname": meta["name"]})
+                entries.append(
+                    {"id": item_id, "name": meta["name"], "rel_path": meta["name"]}
+                )
+    return entries
+
+
+def download_all_entries(service, entries, workdir, progress_cb=None):
+    results = []
+    total = len(entries)
+    for i, entry in enumerate(entries, start=1):
+        subdir = os.path.dirname(entry["rel_path"])
+        local_path = _download_to(
+            service, entry["id"], os.path.basename(entry["rel_path"]), workdir, subdir=subdir
+        )
+        results.append({"local_path": local_path, "arcname": entry["rel_path"]})
+        if progress_cb:
+            progress_cb(i, total)
     return results
+
+
+def expand_selection_to_all_files(service, ids, workdir):
+    """Atajo síncrono (sin progreso) que combina resolve + download."""
+    entries = resolve_all_entries(service, ids)
+    return download_all_entries(service, entries, workdir)
+
+
+def download_single_file(service, file_id, name, workdir):
+    """Descarga un único archivo (por ejemplo, para extraer páginas de un
+    solo PDF) directamente en workdir."""
+    return _download_to(service, file_id, name, workdir)

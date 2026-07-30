@@ -17,7 +17,11 @@
       </span>
       <span class="brand-name">Legajo</span>
     </div>
-    <a class="link-quiet" href="{{ url_for('logout') }}">Cerrar sesión</a>
+    <div class="topbar-actions">
+      <button class="link-quiet link-btn" id="shortcutsBtn" type="button" title="Atajos de teclado (?)">⌨ Atajos</button>
+      <button class="link-quiet link-btn" id="historyBtn" type="button" title="Historial (H)">🕘 Historial</button>
+      <a class="link-quiet" href="{{ url_for('logout') }}">Cerrar sesión</a>
+    </div>
   </header>
 
   <div class="layout">
@@ -35,6 +39,22 @@
           <span class="ledger-count" id="ledgerCount"></span>
         </div>
         <div class="ledger-toolbar">
+          <div class="search-field">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input type="search" id="searchInput" placeholder="Buscar por nombre… ( / )" aria-label="Buscar archivos">
+            <button type="button" id="searchClearBtn" class="search-clear" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">×</button>
+          </div>
+          <label class="sort-field">
+            <span class="sr-only">Ordenar por</span>
+            <select id="sortSelect" aria-label="Ordenar por">
+              <option value="name-asc">Nombre (A-Z)</option>
+              <option value="name-desc">Nombre (Z-A)</option>
+              <option value="date-desc">Más recientes primero</option>
+              <option value="date-asc">Más antiguos primero</option>
+              <option value="size-desc">Tamaño (mayor primero)</option>
+              <option value="size-asc">Tamaño (menor primero)</option>
+            </select>
+          </label>
           <button class="btn-ghost" id="selectAllBtn" type="button">Seleccionar todo</button>
           <div class="view-toggle" role="group" aria-label="Tipo de vista">
             <button type="button" id="listViewBtn" class="is-active" title="Vista de lista">☰ Lista</button>
@@ -52,10 +72,22 @@
     <div class="tray-chips" id="trayChips">
       <span class="tray-hint">Selecciona PDFs o carpetas de la lista para empezar.</span>
     </div>
+
+    <div class="tray-progress" id="trayProgress">
+      <div class="tray-progress-head">
+        <span id="trayProgressStage">Procesando…</span>
+        <span id="trayProgressPct">0%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="trayProgressFill"></div>
+      </div>
+    </div>
+
     <div class="tray-controls">
       <label class="field">
         <span>Nombre del archivo</span>
         <input type="text" id="filenameInput" placeholder="por defecto: automático">
+        <span class="field-hint" id="filenamePreview"></span>
       </label>
       <label class="field field-narrow">
         <span>Formato al comprimir</span>
@@ -67,10 +99,20 @@
           </option>
         </select>
       </label>
+      <label class="field field-narrow">
+        <span>Nivel de optimización</span>
+        <select id="compressLevelSelect">
+          <option value="standard">Estándar (sin pérdida)</option>
+          <option value="high">Alta (más chico, recomprime imágenes)</option>
+        </select>
+      </label>
       <div class="tray-actions">
-        <button class="btn btn-stamp" id="mergeBtn" title="Une los PDFs seleccionados en un solo archivo">
+        <button class="btn btn-stamp" id="mergeBtn" title="Une los PDFs seleccionados en un solo archivo (Ctrl/Cmd+Enter)">
           <span class="stamp-ring"></span>
           <span class="stamp-label">Unir en un PDF</span>
+        </button>
+        <button class="btn btn-secondary" id="compressBtn" title="Optimiza/reduce el tamaño de los PDFs seleccionados">
+          Comprimir / Optimizar
         </button>
         <button class="btn btn-secondary" id="archiveBtn" title="Descarga lo seleccionado comprimido, sin unir">
           Descargar comprimido
@@ -83,9 +125,61 @@
     <div class="preview-panel">
       <div class="preview-panel-head">
         <span id="previewTitle">Vista previa</span>
-        <button class="preview-close" id="previewClose" title="Cerrar" aria-label="Cerrar vista previa">×</button>
+        <button class="preview-close" id="previewClose" title="Cerrar (Esc)" aria-label="Cerrar vista previa">×</button>
       </div>
       <iframe class="preview-frame" id="previewFrame" title="Vista previa del PDF"></iframe>
+      <div class="extract-bar">
+        <label class="field field-tight">
+          <span>Extraer páginas (ej: 1-3,5)</span>
+          <input type="text" id="extractPagesInput" placeholder="ej: 1-3,5,8-9">
+        </label>
+        <label class="field field-tight">
+          <span>Nombre del archivo</span>
+          <input type="text" id="extractFilenameInput" placeholder="por defecto: automático">
+        </label>
+        <button class="btn btn-secondary" id="extractBtn" type="button">✂ Extraer y descargar</button>
+      </div>
+      <div class="extract-progress" id="extractProgress">
+        <div class="progress-track">
+          <div class="progress-fill" id="extractProgressFill"></div>
+        </div>
+        <span id="extractProgressStage">Procesando…</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="historyOverlay">
+    <div class="modal-panel">
+      <div class="preview-panel-head">
+        <span>Historial de descargas</span>
+        <button class="preview-close" id="historyClose" title="Cerrar (Esc)" aria-label="Cerrar historial">×</button>
+      </div>
+      <div class="modal-body" id="historyBody">
+        <!-- se llena dinámicamente -->
+      </div>
+      <div class="modal-footer">
+        <button class="btn-ghost" id="historyClearBtn" type="button">Limpiar historial</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="shortcutsOverlay">
+    <div class="modal-panel">
+      <div class="preview-panel-head">
+        <span>Atajos de teclado</span>
+        <button class="preview-close" id="shortcutsClose" title="Cerrar (Esc)" aria-label="Cerrar atajos">×</button>
+      </div>
+      <div class="modal-body">
+        <ul class="shortcuts-list">
+          <li><kbd>/</kbd><span>Buscar por nombre</span></li>
+          <li><kbd>Ctrl/⌘</kbd><span>+</span><kbd>A</kbd><span>Seleccionar / deseleccionar todo lo visible</span></li>
+          <li><kbd>Ctrl/⌘</kbd><span>+</span><kbd>Enter</kbd><span>Unir los PDFs seleccionados</span></li>
+          <li><kbd>V</kbd><span>Alternar vista lista / cuadrícula</span></li>
+          <li><kbd>H</kbd><span>Abrir el historial</span></li>
+          <li><kbd>Esc</kbd><span>Cerrar ventana emergente o limpiar búsqueda</span></li>
+          <li><kbd>?</kbd><span>Mostrar esta ayuda</span></li>
+        </ul>
+      </div>
     </div>
   </div>
 
